@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seguidor de Presupuesto — Versión 6 Pro</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .dark input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+  <div class="max-w-xl mx-auto px-4 py-8 sm:py-10">
+    <!-- Encabezado -->
+    <header class="mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-block text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/70 px-2.5 py-1 rounded-full">
+            Versión 6 · Pro
+          </span>
+          <span id="storage-badge" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-200/70 dark:bg-slate-800 px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Guardado automático
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Selector de moneda -->
+          <select
+            id="currency-select"
+            aria-label="Seleccionar moneda"
+            class="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+          >
+            <option value="COP">🇨🇴 COP ($)</option>
+            <option value="USD">🇺🇸 USD (US$)</option>
+            <option value="EUR">🇪🇺 EUR (€)</option>
+            <option value="MXN">🇲🇽 MXN (MX$)</option>
+          </select>
+
+          <!-- Tema claro / oscuro -->
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Cambiar tema claro u oscuro"
+          >
+            <span id="theme-icon">🌙</span>
+            <span id="theme-label">Oscuro</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Presupuesto Diario
+          </h1>
+          <p id="today-label" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5"></p>
+        </div>
+
+        <!-- Selector de fecha -->
+        <div class="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-xs self-start sm:self-auto">
+          <button
+            id="prev-day-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Día anterior"
+            title="Día anterior"
+          >
+            ←
+          </button>
+          <input
+            id="date-picker"
+            type="date"
+            class="text-xs font-semibold text-slate-800 dark:text-slate-100 bg-transparent px-1.5 py-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            aria-label="Seleccionar fecha"
+          />
+          <button
+            id="next-day-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Día siguiente"
+            title="Día siguiente"
+          >
+            →
+          </button>
+          <button
+            id="go-today-btn"
+            type="button"
+            class="hidden ml-0.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 transition cursor-pointer"
+          >
+            Hoy
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sección 1: Configurar presupuesto diario -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <form id="budget-form" class="flex flex-col sm:flex-row sm:items-end gap-3" novalidate>
+        <div class="flex-1">
+          <label id="budget-input-label" for="budget-input" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            Tu presupuesto para hoy
+          </label>
+          <div class="relative">
+            <span data-currency-symbol class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">$</span>
+            <input
+              id="budget-input"
+              type="number"
+              min="0.01"
+              step="any"
+              value="50000"
+              placeholder="50000"
+              class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-sm font-semibold hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] transition cursor-pointer"
+        >
+          Actualizar
+        </button>
+      </form>
+      <p id="budget-error" class="hidden text-xs text-rose-600 dark:text-rose-400 mt-2 font-medium"></p>
+    </section>
+
+    <!-- Sección 2: Resumen diario en vivo -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 border border-slate-100 dark:border-slate-700/60">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Presupuesto</p>
+          <p id="summary-budget" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1 truncate">$50.000</p>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 border border-slate-100 dark:border-slate-700/60">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Gastado</p>
+          <p id="summary-spent" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1 truncate">$0</p>
+        </div>
+        <div id="remaining-card" class="bg-emerald-50 dark:bg-emerald-950/50 rounded-xl p-3 border border-emerald-100 dark:border-emerald-900/60 transition-colors">
+          <p id="remaining-label" class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Disponible</p>
+          <p id="summary-remaining" class="text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-1 truncate">$50.000</p>
+        </div>
+      </div>
+
+      <!-- Barra de progreso diaria -->
+      <div>
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+          <span id="status-message">Aún no registras gastos hoy.</span>
+          <span id="percent-label">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div
+            id="progress-bar"
+            class="h-full bg-emerald-500 rounded-full transition-all duration-300"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 3: Agregar o editar un gasto + Atajos rápidos -->
+    <section id="expense-form-section" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5 transition-colors">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 id="expense-form-title" class="text-base font-semibold text-slate-900 dark:text-white">Registrar un gasto</h2>
+        <span id="editing-badge" class="hidden text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full">
+          Editando gasto
+        </span>
+      </div>
+
+      <!-- Atajos rápidos de un clic -->
+      <div class="mb-4 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Gastos rápidos (1 clic)</span>
+          <button
+            id="toggle-preset-form-btn"
+            type="button"
+            class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+          >
+            + Crear atajo
+          </button>
+        </div>
+
+        <div id="quick-presets-list" class="flex flex-wrap gap-1.5"></div>
+
+        <!-- Formulario inline para crear un nuevo atajo -->
+        <form id="preset-form" class="hidden mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+          <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Nuevo atajo rápido</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              id="preset-name"
+              type="text"
+              placeholder="Ej: Café"
+              class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <input
+              id="preset-amount"
+              type="number"
+              min="0.01"
+              step="any"
+              placeholder="Monto"
+              class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <select
+              id="preset-category"
+              class="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="comida">🍽️ Comida</option>
+              <option value="transporte">🚌 Transporte</option>
+              <option value="ocio">🎬 Ocio</option>
+              <option value="servicios">💡 Servicios</option>
+              <option value="salud">💊 Salud</option>
+              <option value="otros">📦 Otros</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <p id="preset-error" class="text-[11px] text-rose-600 dark:text-rose-400 font-medium"></p>
+            <div class="ml-auto flex items-center gap-2">
+              <button
+                id="cancel-preset-btn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500 transition cursor-pointer"
+              >
+                Guardar atajo
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Formulario principal de gasto -->
+      <form id="expense-form" class="space-y-3" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="expense-name" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Descripción
+            </label>
+            <input
+              id="expense-name"
+              type="text"
+              placeholder="Ej: Almuerzo, Café, Transporte"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="expense-amount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Monto
+              </label>
+              <div class="relative">
+                <span data-currency-symbol class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">$</span>
+                <input
+                  id="expense-amount"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  placeholder="15000"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                />
+              </div>
+            </div>
+            <div>
+              <label for="expense-category" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Categoría
+              </label>
+              <select
+                id="expense-category"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+              >
+                <option value="comida">🍽️ Comida</option>
+                <option value="transporte">🚌 Transporte</option>
+                <option value="ocio">🎬 Ocio</option>
+                <option value="servicios">💡 Servicios</option>
+                <option value="salud">💊 Salud</option>
+                <option value="otros">📦 Otros</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <p id="expense-error" class="text-xs text-rose-600 dark:text-rose-400 font-medium"></p>
+          <div class="ml-auto flex items-center gap-2">
+            <button
+              id="cancel-edit-btn"
+              type="button"
+              class="hidden px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              id="expense-submit-btn"
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] transition cursor-pointer"
+            >
+              + Agregar gasto
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Sección 4: Presupuesto mensual -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+            Presupuesto mensual · <span id="monthly-name-label" class="text-emerald-700 dark:text-emerald-400"></span>
+          </h2>
+          <p id="monthly-days-meta" class="text-xs text-slate-400 dark:text-slate-500">Suma automática de todos los días del mes</p>
+        </div>
+        <button
+          id="toggle-monthly-form-btn"
+          type="button"
+          class="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1 rounded-lg transition cursor-pointer"
+        >
+          Editar meta mensual
+        </button>
+      </div>
+
+      <!-- Formulario inline de presupuesto mensual -->
+      <form id="monthly-budget-form" class="hidden mb-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-end gap-2.5" novalidate>
+        <div class="flex-1">
+          <label for="monthly-budget-input" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Límite mensual
+          </label>
+          <div class="relative">
+            <span data-currency-symbol class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">$</span>
+            <input
+              id="monthly-budget-input"
+              type="number"
+              min="0.01"
+              step="any"
+              placeholder="1500000"
+              class="w-full pl-10 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+          <p id="monthly-budget-error" class="hidden text-[11px] text-rose-600 dark:text-rose-400 mt-1 font-medium"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="cancel-monthly-btn"
+            type="button"
+            class="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500 transition cursor-pointer"
+          >
+            Guardar
+          </button>
+        </div>
+      </form>
+
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 border border-slate-100 dark:border-slate-700/60">
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Límite mes</p>
+          <p id="monthly-budget-val" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-0.5 truncate">$1.500.000</p>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 border border-slate-100 dark:border-slate-700/60">
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gastado mes</p>
+          <p id="monthly-spent-val" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-0.5 truncate">$0</p>
+        </div>
+        <div id="monthly-remaining-card" class="bg-emerald-50 dark:bg-emerald-950/50 rounded-xl p-3 border border-emerald-100 dark:border-emerald-900/60 transition-colors">
+          <p id="monthly-remaining-label" class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Restante</p>
+          <p id="monthly-remaining-val" class="text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-300 mt-0.5 truncate">$1.500.000</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+          <span id="monthly-avg-label">Promedio diario: $0</span>
+          <span id="monthly-percent-label">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div
+            id="monthly-progress-bar"
+            class="h-full bg-emerald-500 rounded-full transition-all duration-300"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 5: Metas de ahorro -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+            Metas de ahorro
+            <span id="goals-count" class="ml-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">0</span>
+          </h2>
+          <p id="goals-total-saved" class="text-xs text-slate-400 dark:text-slate-500">Total ahorrado: $0</p>
+        </div>
+        <button
+          id="toggle-goal-form-btn"
+          type="button"
+          class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+        >
+          + Nueva meta
+        </button>
+      </div>
+
+      <!-- Formulario para crear una meta de ahorro -->
+      <form id="goal-form" class="hidden mb-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5" novalidate>
+        <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Crear meta de ahorro</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input
+            id="goal-name"
+            type="text"
+            placeholder="Ej: Fondo de emergencia, Viaje"
+            class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <input
+            id="goal-target"
+            type="number"
+            min="0.01"
+            step="any"
+            placeholder="Meta objetivo"
+            class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <input
+            id="goal-initial"
+            type="number"
+            min="0"
+            step="any"
+            placeholder="Ahorro inicial (opcional)"
+            class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <p id="goal-error" class="text-[11px] text-rose-600 dark:text-rose-400 font-medium"></p>
+          <div class="ml-auto flex items-center gap-2">
+            <button
+              id="cancel-goal-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
+            >
+              Crear meta
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div id="goals-list" class="space-y-3"></div>
+      <div id="goals-empty" class="py-5 text-center">
+        <p class="text-xs text-slate-400 dark:text-slate-500">Crea tu primera meta de ahorro para hacer seguimiento a tus objetivos.</p>
+      </div>
+    </section>
+
+    <!-- Sección 6: Distribución por categoría (Gráfico) -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Distribución por categoría</h2>
+        <span id="top-category-badge" class="hidden text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full"></span>
+      </div>
+
+      <div id="chart-empty" class="py-6 text-center">
+        <p class="text-sm text-slate-400 dark:text-slate-500">El gráfico aparecerá automáticamente cuando agregues un gasto en este día.</p>
+      </div>
+
+      <div id="chart-content" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+        <div class="relative h-52 w-full">
+          <canvas id="category-chart"></canvas>
+        </div>
+        <ul id="category-breakdown" class="space-y-2 text-sm"></ul>
+      </div>
+    </section>
+
+    <!-- Sección 7: Historial de los últimos 7 días -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Últimos 7 días</h2>
+          <p class="text-xs text-slate-400 dark:text-slate-500">Toca cualquier día para consultar o registrar gastos</p>
+        </div>
+        <div class="text-right">
+          <p class="text-[11px] font-medium text-slate-400 dark:text-slate-500">Total 7 días</p>
+          <p id="week-total" class="text-sm font-bold text-slate-900 dark:text-white">$0</p>
+        </div>
+      </div>
+      <div id="history-strip" class="grid grid-cols-7 gap-1.5"></div>
+    </section>
+
+    <!-- Sección 8: Lista de gastos con filtro, edición y exportación -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+          <span id="expense-list-title">Gastos de hoy</span>
+          <span id="expense-count" class="ml-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">0</span>
+        </h2>
+        <div class="flex items-center gap-3">
+          <button
+            id="export-csv-btn"
+            type="button"
+            class="hidden text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg transition cursor-pointer"
+          >
+            ⬇ Exportar CSV
+          </button>
+          <button
+            id="clear-all-btn"
+            type="button"
+            class="hidden text-xs font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:underline cursor-pointer"
+          >
+            Limpiar todo
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros por categoría -->
+      <div id="category-filters" class="flex flex-wrap gap-1.5 mb-3"></div>
+
+      <!-- Subtotal de categoría filtrada -->
+      <div id="filter-summary" class="hidden mb-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+        <span id="filter-summary-label"></span>
+        <span id="filter-summary-amount" class="font-semibold text-slate-900 dark:text-white"></span>
+      </div>
+
+      <ul id="expense-list" class="divide-y divide-slate-100 dark:divide-slate-800"></ul>
+
+      <div id="empty-state" class="py-8 text-center">
+        <p id="empty-title" class="text-sm font-medium text-slate-500 dark:text-slate-400">Tu lista está vacía</p>
+        <p id="empty-subtitle" class="text-xs text-slate-400 dark:text-slate-500 mt-1">Usa un atajo rápido o agrega tu primer gasto arriba.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Notificación temporal (toast) -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+  ></div>
+
+  <script>
+    // 1. CONFIGURACIÓN DE MONEDAS, CATEGORÍAS, ATAJOS Y CLAVES
+    const CURRENCIES = {
+      COP: { code: 'COP', symbol: '$', locale: 'es-CO', decimals: 0 },
+      USD: { code: 'USD', symbol: 'US$', locale: 'en-US', decimals: 2 },
+      EUR: { code: 'EUR', symbol: '€', locale: 'es-ES', decimals: 2 },
+      MXN: { code: 'MXN', symbol: 'MX$', locale: 'es-MX', decimals: 2 }
+    };
+
+    const CATEGORIES = {
+      comida: {
+        label: 'Comida',
+        icon: '🍽️',
+        color: '#f97316',
+        badge: 'bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-900'
+      },
+      transporte: {
+        label: 'Transporte',
+        icon: '🚌',
+        color: '#0ea5e9',
+        badge: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900'
+      },
+      ocio: {
+        label: 'Ocio',
+        icon: '🎬',
+        color: '#8b5cf6',
+        badge: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-900'
+      },
+      servicios: {
+        label: 'Servicios',
+        icon: '💡',
+        color: '#f59e0b',
+        badge: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900'
+      },
+      salud: {
+        label: 'Salud',
+        icon: '💊',
+        color: '#f43f5e',
+        badge: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900'
+      },
+      otros: {
+        label: 'Otros',
+        icon: '📦',
+        color: '#64748b',
+        badge: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+      }
+    };
+
+    const DEFAULT_PRESETS = [
+      { id: 'p1', name: 'Café', amount: 5000, category: 'comida' },
+      { id: 'p2', name: 'Pasaje', amount: 3200, category: 'transporte' },
+      { id: 'p3', name: 'Almuerzo', amount: 18000, category: 'comida' }
+    ];
+
+    const STORAGE_PREFIX = 'presupuesto_diario_v2_';
+    const DEFAULT_BUDGET_KEY = 'presupuesto_diario_default_budget';
+    const MONTHLY_BUDGET_PREFIX = 'presupuesto_mensual_';
+    const PRESETS_KEY = 'presupuesto_diario_presets';
+    const GOALS_KEY = 'presupuesto_diario_goals';
+    const CURRENCY_KEY = 'presupuesto_diario_currency';
+    const THEME_KEY = 'presupuesto_diario_theme';
+
+    function formatDateToIso(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseIsoDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function shiftIsoDate(isoStr, deltaDays) {
+      const dt = parseIsoDate(isoStr);
+      dt.setDate(dt.getDate() + deltaDays);
+      return formatDateToIso(dt);
+    }
+
+    function getMonthKey(isoStr) {
+      return isoStr.slice(0, 7); // YYYY-MM
+    }
+
+    const TODAY_ISO = formatDateToIso(new Date());
+
+    // 2. ESTADO DE LA APP
+    let selectedDate = TODAY_ISO;
+    let selectedCurrency = 'COP';
+    let defaultBudget = 50000;
+    let dailyBudget = 50000;
+    let expenses = [];
+    let nextId = 1;
+    let activeCategory = 'todas';
+    let editingExpenseId = null;
+    let quickPresets = DEFAULT_PRESETS.map((p) => ({ ...p }));
+    let savingsGoals = [];
+    let isDarkMode = false;
+    let categoryChart = null;
+    let toastTimer = null;
+    const memoryStore = {};
+    const monthlyBudgetMemory = {};
+
+    // 3. REFERENCIAS A ELEMENTOS DEL HTML (DOM)
+    const todayLabel = document.getElementById('today-label');
+    const storageBadge = document.getElementById('storage-badge');
+    const currencySelect = document.getElementById('currency-select');
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+
+    const prevDayBtn = document.getElementById('prev-day-btn');
+    const nextDayBtn = document.getElementById('next-day-btn');
+    const datePicker = document.getElementById('date-picker');
+    const goTodayBtn = document.getElementById('go-today-btn');
+
+    const budgetForm = document.getElementById('budget-form');
+    const budgetInputLabel = document.getElementById('budget-input-label');
+    const budgetInput = document.getElementById('budget-input');
+    const budgetError = document.getElementById('budget-error');
+
+    const summaryBudget = document.getElementById('summary-budget');
+    const summarySpent = document.getElementById('summary-spent');
+    const summaryRemaining = document.getElementById('summary-remaining');
+    const remainingCard = document.getElementById('remaining-card');
+    const remainingLabel = document.getElementById('remaining-label');
+    const statusMessage = document.getElementById('status-message');
+    const percentLabel = document.getElementById('percent-label');
+    const progressBar = document.getElementById('progress-bar');
+
+    const expenseFormSection = document.getElementById('expense-form-section');
+    const expenseFormTitle = document.getElementById('expense-form-title');
+    const editingBadge = document.getElementById('editing-badge');
+    const togglePresetFormBtn = document.getElementById('toggle-preset-form-btn');
+    const quickPresetsList = document.getElementById('quick-presets-list');
+    const presetForm = document.getElementById('preset-form');
+    const presetNameInput = document.getElementById('preset-name');
+    const presetAmountInput = document.getElementById('preset-amount');
+    const presetCategoryInput = document.getElementById('preset-category');
+    const presetError = document.getElementById('preset-error');
+    const cancelPresetBtn = document.getElementById('cancel-preset-btn');
+
+    const expenseForm = document.getElementById('expense-form');
+    const expenseNameInput = document.getElementById('expense-name');
+    const expenseAmountInput = document.getElementById('expense-amount');
+    const expenseCategoryInput = document.getElementById('expense-category');
+    const expenseError = document.getElementById('expense-error');
+    const expenseSubmitBtn = document.getElementById('expense-submit-btn');
+    const cancelEditBtn = document.getElementById('cancel-edit-btn');
+
+    // Presupuesto mensual
+    const monthlyNameLabel = document.getElementById('monthly-name-label');
+    const monthlyDaysMeta = document.getElementById('monthly-days-meta');
+    const toggleMonthlyFormBtn = document.getElementById('toggle-monthly-form-btn');
+    const monthlyBudgetForm = document.getElementById('monthly-budget-form');
+    const monthlyBudgetInput = document.getElementById('monthly-budget-input');
+    const monthlyBudgetError = document.getElementById('monthly-budget-error');
+    const cancelMonthlyBtn = document.getElementById('cancel-monthly-btn');
+    const monthlyBudgetVal = document.getElementById('monthly-budget-val');
+    const monthlySpentVal = document.getElementById('monthly-spent-val');
+    const monthlyRemainingCard = document.getElementById('monthly-remaining-card');
+    const monthlyRemainingLabel = document.getElementById('monthly-remaining-label');
+    const monthlyRemainingVal = document.getElementById('monthly-remaining-val');
+    const monthlyAvgLabel = document.getElementById('monthly-avg-label');
+    const monthlyPercentLabel = document.getElementById('monthly-percent-label');
+    const monthlyProgressBar = document.getElementById('monthly-progress-bar');
+
+    // Metas de ahorro
+    const goalsCount = document.getElementById('goals-count');
+    const goalsTotalSaved = document.getElementById('goals-total-saved');
+    const toggleGoalFormBtn = document.getElementById('toggle-goal-form-btn');
+    const goalForm = document.getElementById('goal-form');
+    const goalNameInput = document.getElementById('goal-name');
+    const goalTargetInput = document.getElementById('goal-target');
+    const goalInitialInput = document.getElementById('goal-initial');
+    const goalError = document.getElementById('goal-error');
+    const cancelGoalBtn = document.getElementById('cancel-goal-btn');
+    const goalsList = document.getElementById('goals-list');
+    const goalsEmpty = document.getElementById('goals-empty');
+
+    const chartEmpty = document.getElementById('chart-empty');
+    const chartContent = document.getElementById('chart-content');
+    const chartCanvas = document.getElementById('category-chart');
+    const categoryBreakdown = document.getElementById('category-breakdown');
+    const topCategoryBadge = document.getElementById('top-category-badge');
+
+    const historyStrip = document.getElementById('history-strip');
+    const weekTotal = document.getElementById('week-total');
+
+    const expenseListTitle = document.getElementById('expense-list-title');
+    const categoryFilters = document.getElementById('category-filters');
+    const filterSummary = document.getElementById('filter-summary');
+    const filterSummaryLabel = document.getElementById('filter-summary-label');
+    const filterSummaryAmount = document.getElementById('filter-summary-amount');
+    const expenseList = document.getElementById('expense-list');
+    const expenseCount = document.getElementById('expense-count');
+    const emptyState = document.getElementById('empty-state');
+    const emptyTitle = document.getElementById('empty-title');
+    const emptySubtitle = document.getElementById('empty-subtitle');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const clearAllBtn = document.getElementById('clear-all-btn');
+    const toast = document.getElementById('toast');
+
+    // Utilidades de formato multimoneda
+    function getCurrencyMeta() {
+      return CURRENCIES[selectedCurrency] || CURRENCIES.COP;
+    }
+
+    function formatMoney(value) {
+      const meta = getCurrencyMeta();
+      const sign = value < 0 ? '-' : '';
+      const absVal = Math.abs(value);
+      const isWhole = Math.abs(absVal - Math.round(absVal)) < 0.005;
+      const formatter = new Intl.NumberFormat(meta.locale, {
+        minimumFractionDigits: meta.decimals === 0 || isWhole ? 0 : 2,
+        maximumFractionDigits: meta.decimals
+      });
+      return sign + meta.symbol + formatter.format(meta.decimals === 0 ? Math.round(absVal) : absVal);
+    }
+
+    function formatCompactMoney(value) {
+      const meta = getCurrencyMeta();
+      const absVal = Math.abs(value);
+      if (absVal >= 1000000) return meta.symbol + (absVal / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (absVal >= 1000) return meta.symbol + Math.round(absVal / 1000) + 'k';
+      return meta.symbol + (meta.decimals === 0 ? Math.round(absVal) : Number(absVal.toFixed(1)));
+    }
+
+    function updateCurrencySymbols() {
+      const sym = getCurrencyMeta().symbol;
+      document.querySelectorAll('[data-currency-symbol]').forEach((el) => {
+        el.textContent = sym;
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // 4. TEMA CLARO / OSCURO Y MONEDA
+    function applyTheme(dark, persist = true) {
+      isDarkMode = dark;
+      document.documentElement.classList.toggle('dark', isDarkMode);
+      themeIcon.textContent = isDarkMode ? '☀️' : '🌙';
+      themeLabel.textContent = isDarkMode ? 'Claro' : 'Oscuro';
+      if (persist) {
+        try {
+          localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light');
+        } catch (err) {
+          // Ignorar
+        }
+      }
+      if (categoryChart) {
+        categoryChart.data.datasets[0].borderColor = isDarkMode ? '#0f172a' : '#ffffff';
+        categoryChart.update();
+      }
+    }
+
+    function loadTheme() {
+      try {
+        if (localStorage.getItem(THEME_KEY) === 'dark') {
+          applyTheme(true, false);
+          return;
+        }
+      } catch (err) {
+        // Ignorar
+      }
+      applyTheme(false, false);
+    }
+
+    function loadCurrency() {
+      try {
+        const saved = localStorage.getItem(CURRENCY_KEY);
+        if (saved && CURRENCIES[saved]) {
+          selectedCurrency = saved;
+        }
+      } catch (err) {
+        // Ignorar
+      }
+      currencySelect.value = selectedCurrency;
+      updateCurrencySymbols();
+    }
+
+    function setCurrency(code) {
+      if (!CURRENCIES[code]) return;
+      selectedCurrency = code;
+      try {
+        localStorage.setItem(CURRENCY_KEY, code);
+      } catch (err) {
+        // Ignorar
+      }
+      updateCurrencySymbols();
+      render();
+      showToast(`Moneda cambiada a ${code}`);
+    }
+
+    // 5. ALMACENAMIENTO (DÍAS, PRESUPUESTO MENSUAL, ATAJOS Y METAS)
+    function loadDefaultBudget() {
+      try {
+        const saved = parseFloat(localStorage.getItem(DEFAULT_BUDGET_KEY));
+        if (!isNaN(saved) && saved > 0) defaultBudget = saved;
+      } catch (err) {
+        // Ignorar
+      }
+    }
+
+    function getMonthlyBudget(monthKey) {
+      try {
+        const raw = localStorage.getItem(MONTHLY_BUDGET_PREFIX + monthKey);
+        if (raw) {
+          const val = parseFloat(raw);
+          if (!isNaN(val) && val > 0) return val;
+        }
+      } catch (err) {
+        // Usar respaldo en memoria
+      }
+      if (monthlyBudgetMemory[monthKey]) return monthlyBudgetMemory[monthKey];
+      return defaultBudget * 30;
+    }
+
+    function saveMonthlyBudget(monthKey, amount) {
+      monthlyBudgetMemory[monthKey] = amount;
+      try {
+        localStorage.setItem(MONTHLY_BUDGET_PREFIX + monthKey, String(amount));
+      } catch (err) {
+        // Respaldo en memoria
+      }
+    }
+
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESETS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          quickPresets = parsed.filter(
+            (p) => p && typeof p.name === 'string' && typeof p.amount === 'number' && p.amount > 0
+          );
+        }
+      } catch (err) {
+        // Valores por defecto
+      }
+    }
+
+    function savePresets() {
+      try {
+        localStorage.setItem(PRESETS_KEY, JSON.stringify(quickPresets));
+      } catch (err) {
+        // Respaldo en memoria
+      }
+    }
+
+    function loadGoals() {
+      try {
+        const raw = localStorage.getItem(GOALS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          savingsGoals = parsed.filter(
+            (g) => g && typeof g.name === 'string' && typeof g.target === 'number' && g.target > 0
+          );
+        }
+      } catch (err) {
+        // Vacío por defecto
+      }
+    }
+
+    function saveGoals() {
+      try {
+        localStorage.setItem(GOALS_KEY, JSON.stringify(savingsGoals));
+      } catch (err) {
+        // Respaldo en memoria
+      }
+    }
+
+    function readDayRecord(isoDate) {
+      const key = STORAGE_PREFIX + isoDate;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            dailyBudget:
+              typeof parsed.dailyBudget === 'number' && parsed.dailyBudget > 0
+                ? parsed.dailyBudget
+                : defaultBudget,
+            expenses: Array.isArray(parsed.expenses)
+              ? parsed.expenses.filter(
+                  (item) => item && typeof item.name === 'string' && typeof item.amount === 'number'
+                )
+              : [],
+            nextId: typeof parsed.nextId === 'number' && parsed.nextId > 0 ? parsed.nextId : 1
+          };
+        }
+      } catch (err) {
+        storageBadge.innerHTML =
+          '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Solo en esta sesión';
+      }
+
+      if (memoryStore[isoDate]) {
+        return memoryStore[isoDate];
+      }
+      return { dailyBudget: defaultBudget, expenses: [], nextId: 1 };
+    }
+
+    function saveState() {
+      const payload = { dailyBudget, expenses, nextId };
+      memoryStore[selectedDate] = payload;
+      try {
+        localStorage.setItem(STORAGE_PREFIX + selectedDate, JSON.stringify(payload));
+        localStorage.setItem(DEFAULT_BUDGET_KEY, String(defaultBudget));
+      } catch (err) {
+        storageBadge.innerHTML =
+          '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Solo en esta sesión';
+      }
+    }
+
+    function loadDateState(isoDate) {
+      selectedDate = isoDate;
+      cancelEditMode(false);
+      activeCategory = 'todas';
+      const record = readDayRecord(isoDate);
+      dailyBudget = record.dailyBudget;
+      expenses = record.expenses.map((item) => ({ ...item }));
+      nextId = record.nextId;
+      budgetInput.value = String(dailyBudget);
+      datePicker.value = selectedDate;
+      render();
+    }
+
+    function addNewExpense(name, amount, category) {
+      const now = new Date();
+      const time = now.toLocaleTimeString('es-CO', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      expenses.unshift({
+        id: nextId++,
+        name,
+        amount,
+        category: CATEGORIES[category] ? category : 'otros',
+        time
+      });
+
+      saveState();
+      render();
+    }
+
+    // 6. RESUMEN MENSUAL
+    function renderMonthlySummary() {
+      const monthKey = getMonthKey(selectedDate);
+      const [year, month] = monthKey.split('-').map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const monthDate = new Date(year, month - 1, 1);
+      const monthLabel = monthDate.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+      monthlyNameLabel.textContent = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+
+      let monthSpent = 0;
+      let activeDays = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+        const rec = iso === selectedDate ? { expenses } : readDayRecord(iso);
+        const dayTotal = rec.expenses.reduce((sum, item) => sum + item.amount, 0);
+        if (dayTotal > 0) {
+          monthSpent += dayTotal;
+          activeDays++;
+        }
+      }
+
+      const monthBudget = getMonthlyBudget(monthKey);
+      const monthRemaining = monthBudget - monthSpent;
+      const rawPct = monthBudget > 0 ? (monthSpent / monthBudget) * 100 : 0;
+      const clampedPct = Math.min(Math.max(rawPct, 0), 100);
+      const avgPerActiveDay = activeDays > 0 ? monthSpent / activeDays : 0;
+
+      monthlyBudgetVal.textContent = formatMoney(monthBudget);
+      monthlySpentVal.textContent = formatMoney(monthSpent);
+      monthlyRemainingVal.textContent = formatMoney(monthRemaining);
+      monthlyPercentLabel.textContent = Math.round(rawPct) + '%';
+      monthlyProgressBar.style.width = clampedPct + '%';
+      monthlyDaysMeta.textContent =
+        activeDays === 0
+          ? 'Aún no hay gastos registrados este mes'
+          : `${activeDays} ${activeDays === 1 ? 'día' : 'días'} con gastos registrados`;
+      monthlyAvgLabel.textContent = `Promedio por día activo: ${formatMoney(avgPerActiveDay)}`;
+
+      monthlyRemainingCard.className = 'rounded-xl p-3 border transition-colors';
+      monthlyProgressBar.className = 'h-full rounded-full transition-all duration-300';
+
+      if (monthRemaining < 0) {
+        monthlyRemainingCard.classList.add('bg-rose-50', 'dark:bg-rose-950/50', 'border-rose-200', 'dark:border-rose-900/60');
+        monthlyRemainingLabel.className = 'text-[11px] font-medium text-rose-700 dark:text-rose-300';
+        monthlyRemainingLabel.textContent = 'Excedido';
+        monthlyRemainingVal.className = 'text-sm sm:text-base font-bold text-rose-700 dark:text-rose-300 mt-0.5 truncate';
+        monthlyProgressBar.classList.add('bg-rose-500');
+      } else if (rawPct >= 80) {
+        monthlyRemainingCard.classList.add('bg-amber-50', 'dark:bg-amber-950/50', 'border-amber-200', 'dark:border-amber-900/60');
+        monthlyRemainingLabel.className = 'text-[11px] font-medium text-amber-700 dark:text-amber-300';
+        monthlyRemainingLabel.textContent = 'Restante';
+        monthlyRemainingVal.className = 'text-sm sm:text-base font-bold text-amber-700 dark:text-amber-300 mt-0.5 truncate';
+        monthlyProgressBar.classList.add('bg-amber-500');
+      } else {
+        monthlyRemainingCard.classList.add('bg-emerald-50', 'dark:bg-emerald-950/50', 'border-emerald-100', 'dark:border-emerald-900/60');
+        monthlyRemainingLabel.className = 'text-[11px] font-medium text-emerald-700 dark:text-emerald-300';
+        monthlyRemainingLabel.textContent = 'Restante';
+        monthlyRemainingVal.className = 'text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-300 mt-0.5 truncate';
+        monthlyProgressBar.classList.add('bg-emerald-500');
+      }
+    }
+
+    // 7. METAS DE AHORRO
+    function renderGoals() {
+      goalsCount.textContent = String(savingsGoals.length);
+      const totalSaved = savingsGoals.reduce((sum, g) => sum + (g.saved || 0), 0);
+      goalsTotalSaved.textContent = `Total ahorrado: ${formatMoney(totalSaved)}`;
+
+      if (savingsGoals.length === 0) {
+        goalsEmpty.classList.remove('hidden');
+        goalsList.innerHTML = '';
+        return;
+      }
+
+      goalsEmpty.classList.add('hidden');
+      goalsList.innerHTML = savingsGoals
+        .map((goal) => {
+          const saved = Math.max(0, goal.saved || 0);
+          const pct = goal.target > 0 ? Math.min(Math.round((saved / goal.target) * 100), 100) : 0;
+          const completed = saved >= goal.target;
+          const barClass = completed ? 'bg-emerald-500' : 'bg-sky-500';
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(goal.name)}</p>
+                    ${
+                      completed
+                        ? '<span class="text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">✓ Completada</span>'
+                        : ''
+                    }
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <span class="font-semibold text-slate-800 dark:text-slate-200">${formatMoney(saved)}</span>
+                    de ${formatMoney(goal.target)} · ${pct}%
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-delete-goal="${escapeHtml(goal.id)}"
+                  class="text-xs text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 px-1.5 py-0.5 rounded-md transition cursor-pointer"
+                  aria-label="Eliminar meta"
+                >
+                  Eliminar
+                </button>
+              </div>
+
+              <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mb-2.5">
+                <div class="h-full rounded-full transition-all duration-300 ${barClass}" style="width: ${pct}%"></div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  data-goal-input="${escapeHtml(goal.id)}"
+                  placeholder="Monto a aportar"
+                  class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  data-add-goal="${escapeHtml(goal.id)}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer shrink-0"
+                >
+                  + Aportar
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // 8. ATAJOS RÁPIDOS
+    function renderQuickPresets() {
+      if (quickPresets.length === 0) {
+        quickPresetsList.innerHTML =
+          '<p class="text-xs text-slate-400 dark:text-slate-500">No tienes atajos. Crea uno para registrar gastos frecuentes en 1 clic.</p>';
+        return;
+      }
+
+      quickPresetsList.innerHTML = quickPresets
+        .map((preset) => {
+          const cat = CATEGORIES[preset.category] || CATEGORIES.otros;
+          return `
+            <div class="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden">
+              <button
+                type="button"
+                data-use-preset="${escapeHtml(preset.id)}"
+                class="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 transition cursor-pointer"
+                title="Agregar ${escapeHtml(preset.name)} (${formatMoney(preset.amount)})"
+              >
+                <span>${cat.icon}</span>
+                <span>${escapeHtml(preset.name)}</span>
+                <span class="font-semibold text-slate-900 dark:text-white">${formatCompactMoney(preset.amount)}</span>
+              </button>
+              <button
+                type="button"
+                data-remove-preset="${escapeHtml(preset.id)}"
+                class="px-2 py-1 text-[11px] text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                aria-label="Eliminar atajo ${escapeHtml(preset.name)}"
+                title="Quitar atajo"
+              >
+                ×
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // 9. ENCABEZADO DE FECHA Y MODO EDICIÓN
+    function renderDateHeader() {
+      const dt = parseIsoDate(selectedDate);
+      const formatted = dt.toLocaleDateString('es-CO', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      const capitalized = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+      const isToday = selectedDate === TODAY_ISO;
+
+      todayLabel.textContent = isToday ? `${capitalized} (Hoy)` : capitalized;
+      budgetInputLabel.textContent = isToday
+        ? 'Tu presupuesto para hoy'
+        : `Presupuesto del ${dt.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}`;
+      expenseListTitle.textContent = isToday
+        ? 'Gastos de hoy'
+        : `Gastos del ${dt.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}`;
+
+      if (isToday) {
+        goTodayBtn.classList.add('hidden');
+      } else {
+        goTodayBtn.classList.remove('hidden');
+      }
+    }
+
+    function startEditMode(expenseId) {
+      const item = expenses.find((e) => e.id === expenseId);
+      if (!item) return;
+
+      editingExpenseId = item.id;
+      expenseNameInput.value = item.name;
+      expenseAmountInput.value = String(item.amount);
+      expenseCategoryInput.value = CATEGORIES[item.category] ? item.category : 'otros';
+      expenseError.textContent = '';
+
+      expenseFormTitle.textContent = 'Editar gasto';
+      editingBadge.classList.remove('hidden');
+      cancelEditBtn.classList.remove('hidden');
+      expenseSubmitBtn.textContent = 'Guardar cambios';
+      expenseSubmitBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+      expenseSubmitBtn.classList.add('bg-amber-600', 'hover:bg-amber-700');
+      expenseFormSection.classList.remove('border-slate-200', 'dark:border-slate-800');
+      expenseFormSection.classList.add('border-amber-400', 'ring-2', 'ring-amber-200', 'dark:ring-amber-900/60');
+
+      expenseFormSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      expenseNameInput.focus();
+      render();
+    }
+
+    function cancelEditMode(shouldRender = true) {
+      editingExpenseId = null;
+      expenseNameInput.value = '';
+      expenseAmountInput.value = '';
+      expenseError.textContent = '';
+
+      expenseFormTitle.textContent = 'Registrar un gasto';
+      editingBadge.classList.add('hidden');
+      cancelEditBtn.classList.add('hidden');
+      expenseSubmitBtn.textContent = '+ Agregar gasto';
+      expenseSubmitBtn.classList.remove('bg-amber-600', 'hover:bg-amber-700');
+      expenseSubmitBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+      expenseFormSection.classList.remove('border-amber-400', 'ring-2', 'ring-amber-200', 'dark:ring-amber-900/60');
+      expenseFormSection.classList.add('border-slate-200', 'dark:border-slate-800');
+
+      if (shouldRender) render();
+    }
+
+    // 10. RESUMEN DE LOS ÚLTIMOS 7 DÍAS
+    function renderHistoryStrip() {
+      const days = [];
+      let total7 = 0;
+
+      for (let offset = -6; offset <= 0; offset++) {
+        const iso = shiftIsoDate(TODAY_ISO, offset);
+        const rec = iso === selectedDate ? { dailyBudget, expenses } : readDayRecord(iso);
+        const spent = rec.expenses.reduce((sum, item) => sum + item.amount, 0);
+        total7 += spent;
+        const dt = parseIsoDate(iso);
+        const weekday = dt.toLocaleDateString('es-CO', { weekday: 'short' }).replace('.', '');
+        days.push({
+          iso,
+          weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1, 3),
+          dayNum: dt.getDate(),
+          spent,
+          budget: rec.dailyBudget,
+          isSelected: iso === selectedDate
+        });
+      }
+
+      weekTotal.textContent = formatMoney(total7);
+      const maxSpent = Math.max(...days.map((d) => d.spent), 1);
+
+      historyStrip.innerHTML = days
+        .map((day) => {
+          const barHeight = day.spent > 0 ? Math.max(Math.round((day.spent / maxSpent) * 100), 14) : 0;
+          const overBudget = day.spent > day.budget;
+          const barColor = overBudget
+            ? 'bg-rose-500'
+            : day.isSelected
+            ? 'bg-emerald-500'
+            : 'bg-emerald-400';
+          const cardClasses = day.isSelected
+            ? 'border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-950/70 text-white shadow-xs'
+            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800';
+          const subText = day.isSelected ? 'text-slate-300 dark:text-emerald-200' : 'text-slate-400 dark:text-slate-500';
+
+          return `
+            <button
+              type="button"
+              data-select-date="${day.iso}"
+              class="flex flex-col items-center p-2 rounded-xl border transition cursor-pointer ${cardClasses}"
+              title="${day.iso}: ${formatMoney(day.spent)}"
+            >
+              <span class="text-[10px] font-medium ${subText}">${day.weekday}</span>
+              <span class="text-xs font-bold leading-tight">${day.dayNum}</span>
+              <div class="w-full h-10 mt-1.5 mb-1 bg-slate-200/50 dark:bg-slate-700/60 rounded-md flex items-end justify-center overflow-hidden p-0.5">
+                <div class="w-full rounded-sm transition-all duration-300 ${barColor}" style="height: ${barHeight}%"></div>
+              </div>
+              <span class="text-[10px] font-semibold truncate max-w-full ${day.spent === 0 ? subText : ''}">
+                ${day.spent > 0 ? formatCompactMoney(day.spent) : '—'}
+              </span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderFilterPills() {
+      const counts = { todas: expenses.length };
+      Object.keys(CATEGORIES).forEach((key) => {
+        counts[key] = 0;
+      });
+      expenses.forEach((item) => {
+        const cat = CATEGORIES[item.category] ? item.category : 'otros';
+        counts[cat] = (counts[cat] || 0) + 1;
+      });
+
+      const options = [
+        { key: 'todas', text: `Todas (${counts.todas})` },
+        ...Object.entries(CATEGORIES).map(([key, meta]) => ({
+          key,
+          text: `${meta.icon} ${meta.label}${counts[key] > 0 ? ` (${counts[key]})` : ''}`
+        }))
+      ];
+
+      categoryFilters.innerHTML = options
+        .map((opt) => {
+          const isActive = activeCategory === opt.key;
+          const classes = isActive
+            ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-600'
+            : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800';
+          return `
+            <button
+              type="button"
+              data-filter-cat="${opt.key}"
+              class="px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${classes}"
+            >
+              ${opt.text}
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    // 11. GRÁFICO DE DISTRIBUCIÓN POR CATEGORÍA (Chart.js)
+    function renderChart(totalSpent) {
+      if (expenses.length === 0 || totalSpent <= 0) {
+        chartEmpty.classList.remove('hidden');
+        chartContent.classList.add('hidden');
+        topCategoryBadge.classList.add('hidden');
+        if (categoryChart) {
+          categoryChart.destroy();
+          categoryChart = null;
+        }
+        return;
+      }
+
+      chartEmpty.classList.add('hidden');
+      chartContent.classList.remove('hidden');
+
+      const totalsByCat = {};
+      expenses.forEach((item) => {
+        const key = CATEGORIES[item.category] ? item.category : 'otros';
+        totalsByCat[key] = (totalsByCat[key] || 0) + item.amount;
+      });
+
+      const entries = Object.entries(totalsByCat)
+        .map(([key, amount]) => ({
+          key,
+          meta: CATEGORIES[key],
+          amount,
+          percent: Math.round((amount / totalSpent) * 100)
+        }))
+        .sort((a, b) => b.amount - a.amount);
+
+      const top = entries[0];
+      topCategoryBadge.textContent = `Mayor gasto: ${top.meta.icon} ${top.meta.label}`;
+      topCategoryBadge.classList.remove('hidden');
+
+      categoryBreakdown.innerHTML = entries
+        .map(
+          (entry) => `
+            <li class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${entry.meta.color}"></span>
+                <span class="text-slate-700 dark:text-slate-200 truncate">${entry.meta.icon} ${entry.meta.label}</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(entry.amount)}</span>
+                <span class="text-xs text-slate-400 dark:text-slate-500 ml-1">${entry.percent}%</span>
+              </div>
+            </li>
+          `
+        )
+        .join('');
+
+      const labels = entries.map((e) => e.meta.label);
+      const data = entries.map((e) => e.amount);
+      const colors = entries.map((e) => e.meta.color);
+      const borderColor = isDarkMode ? '#0f172a' : '#ffffff';
+
+      if (typeof Chart === 'undefined') return;
+
+      if (categoryChart) {
+        categoryChart.data.labels = labels;
+        categoryChart.data.datasets[0].data = data;
+        categoryChart.data.datasets[0].backgroundColor = colors;
+        categoryChart.data.datasets[0].borderColor = borderColor;
+        categoryChart.update();
+      } else {
+        categoryChart = new Chart(chartCanvas, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [
+              {
+                data,
+                backgroundColor: colors,
+                borderWidth: 2,
+                borderColor,
+                hoverOffset: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const val = ctx.parsed || 0;
+                    const pct = totalSpent > 0 ? Math.round((val / totalSpent) * 100) : 0;
+                    return ` ${ctx.label}: ${formatMoney(val)} (${pct}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // 12. EXPORTAR GASTOS A CSV
+    function escapeCsvCell(value) {
+      const str = String(value);
+      if (/[",\n]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function exportExpensesToCsv() {
+      if (expenses.length === 0) return;
+
+      const headers = ['Fecha', 'Hora', 'Descripción', 'Categoría', 'Moneda', 'Monto'];
+      const rows = expenses.map((item) => {
+        const cat = CATEGORIES[item.category] || CATEGORIES.otros;
+        const val = getCurrencyMeta().decimals === 0 ? Math.round(item.amount) : Number(item.amount.toFixed(2));
+        return [selectedDate, item.time, item.name, cat.label, selectedCurrency, val]
+          .map(escapeCsvCell)
+          .join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `presupuesto_${selectedDate}_${selectedCurrency}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`Archivo presupuesto_${selectedDate}_${selectedCurrency}.csv descargado`);
+    }
+
+    // 13. FUNCIÓN PRINCIPAL DE RENDERIZADO
+    function render() {
+      renderDateHeader();
+      renderQuickPresets();
+
+      const totalSpent = expenses.reduce((sum, item) => sum + item.amount, 0);
+      const remaining = dailyBudget - totalSpent;
+      const rawPercent = dailyBudget > 0 ? (totalSpent / dailyBudget) * 100 : 0;
+      const clampedPercent = Math.min(Math.max(rawPercent, 0), 100);
+
+      summaryBudget.textContent = formatMoney(dailyBudget);
+      summarySpent.textContent = formatMoney(totalSpent);
+      summaryRemaining.textContent = formatMoney(remaining);
+      percentLabel.textContent = Math.round(rawPercent) + '%';
+      progressBar.style.width = clampedPercent + '%';
+
+      remainingCard.className = 'rounded-xl p-3 border transition-colors';
+      progressBar.className = 'h-full rounded-full transition-all duration-300';
+
+      if (remaining < 0) {
+        remainingCard.classList.add('bg-rose-50', 'dark:bg-rose-950/50', 'border-rose-200', 'dark:border-rose-900/60');
+        remainingLabel.className = 'text-xs font-medium text-rose-700 dark:text-rose-300';
+        remainingLabel.textContent = 'Excedido';
+        summaryRemaining.className = 'text-base sm:text-lg font-bold text-rose-700 dark:text-rose-300 mt-1 truncate';
+        progressBar.classList.add('bg-rose-500');
+        statusMessage.textContent = 'Te pasaste del presupuesto diario por ' + formatMoney(Math.abs(remaining)) + '.';
+      } else if (rawPercent >= 80) {
+        remainingCard.classList.add('bg-amber-50', 'dark:bg-amber-950/50', 'border-amber-200', 'dark:border-amber-900/60');
+        remainingLabel.className = 'text-xs font-medium text-amber-700 dark:text-amber-300';
+        remainingLabel.textContent = 'Disponible';
+        summaryRemaining.className = 'text-base sm:text-lg font-bold text-amber-700 dark:text-amber-300 mt-1 truncate';
+        progressBar.classList.add('bg-amber-500');
+        statusMessage.textContent = 'Cuidado: ya usaste más del 80% de tu presupuesto.';
+      } else {
+        remainingCard.classList.add('bg-emerald-50', 'dark:bg-emerald-950/50', 'border-emerald-100', 'dark:border-emerald-900/60');
+        remainingLabel.className = 'text-xs font-medium text-emerald-700 dark:text-emerald-300';
+        remainingLabel.textContent = 'Disponible';
+        summaryRemaining.className = 'text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-1 truncate';
+        progressBar.classList.add('bg-emerald-500');
+        statusMessage.textContent =
+          expenses.length === 0
+            ? 'Aún no registras gastos en este día.'
+            : 'Vas bien dentro de tu presupuesto diario.';
+      }
+
+      renderMonthlySummary();
+      renderGoals();
+      renderChart(totalSpent);
+      renderHistoryStrip();
+      renderFilterPills();
+
+      const visibleExpenses =
+        activeCategory === 'todas'
+          ? expenses
+          : expenses.filter((item) => (item.category || 'otros') === activeCategory);
+
+      expenseCount.textContent = String(expenses.length);
+      if (expenses.length === 0) {
+        clearAllBtn.classList.add('hidden');
+        exportCsvBtn.classList.add('hidden');
+      } else {
+        clearAllBtn.classList.remove('hidden');
+        exportCsvBtn.classList.remove('hidden');
+      }
+
+      if (activeCategory !== 'todas' && visibleExpenses.length > 0) {
+        const catMeta = CATEGORIES[activeCategory] || CATEGORIES.otros;
+        const catTotal = visibleExpenses.reduce((sum, item) => sum + item.amount, 0);
+        filterSummaryLabel.textContent = `Subtotal en ${catMeta.icon} ${catMeta.label}`;
+        filterSummaryAmount.textContent = formatMoney(catTotal);
+        filterSummary.classList.remove('hidden');
+      } else {
+        filterSummary.classList.add('hidden');
+      }
+
+      if (visibleExpenses.length === 0) {
+        emptyState.classList.remove('hidden');
+        expenseList.innerHTML = '';
+        if (expenses.length === 0) {
+          emptyTitle.textContent = 'Tu lista está vacía';
+          emptySubtitle.textContent = 'Usa un atajo rápido o agrega tu primer gasto arriba.';
+        } else {
+          const catMeta = CATEGORIES[activeCategory] || CATEGORIES.otros;
+          emptyTitle.textContent = `Sin gastos en ${catMeta.label}`;
+          emptySubtitle.textContent = 'Selecciona "Todas" o agrega un gasto en esta categoría.';
+        }
+      } else {
+        emptyState.classList.add('hidden');
+        expenseList.innerHTML = visibleExpenses
+          .map((item) => {
+            const cat = CATEGORIES[item.category] || CATEGORIES.otros;
+            const isBeingEdited = item.id === editingExpenseId;
+            const rowBg = isBeingEdited ? 'bg-amber-50/70 dark:bg-amber-950/30 -mx-2 px-2 rounded-xl' : '';
+            return `
+              <li class="py-3 flex items-center justify-between gap-3 ${rowBg}">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-sm font-medium text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</p>
+                    <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border ${cat.badge}">
+                      ${cat.icon} ${cat.label}
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">${escapeHtml(item.time)}</p>
+                </div>
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <span class="text-sm font-semibold text-slate-900 dark:text-white mr-1">${formatMoney(item.amount)}</span>
+                  <button
+                    type="button"
+                    data-edit-id="${item.id}"
+                    class="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-amber-700 dark:hover:text-amber-300 px-2 py-1 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 transition cursor-pointer"
+                    aria-label="Editar gasto"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    data-delete-id="${item.id}"
+                    class="text-xs font-medium text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                    aria-label="Eliminar gasto"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    // 14. EVENTOS
+    currencySelect.addEventListener('change', () => {
+      setCurrency(currencySelect.value);
+    });
+
+    themeToggleBtn.addEventListener('click', () => {
+      applyTheme(!isDarkMode, true);
+    });
+
+    prevDayBtn.addEventListener('click', () => {
+      loadDateState(shiftIsoDate(selectedDate, -1));
+    });
+
+    nextDayBtn.addEventListener('click', () => {
+      loadDateState(shiftIsoDate(selectedDate, 1));
+    });
+
+    datePicker.addEventListener('change', () => {
+      if (datePicker.value) {
+        loadDateState(datePicker.value);
+      }
+    });
+
+    goTodayBtn.addEventListener('click', () => {
+      loadDateState(TODAY_ISO);
+    });
+
+    historyStrip.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-select-date]');
+      if (!btn) return;
+      loadDateState(btn.getAttribute('data-select-date'));
+    });
+
+    // Presupuesto mensual
+    toggleMonthlyFormBtn.addEventListener('click', () => {
+      const isHidden = monthlyBudgetForm.classList.contains('hidden');
+      monthlyBudgetForm.classList.toggle('hidden');
+      monthlyBudgetError.classList.add('hidden');
+      if (isHidden) {
+        monthlyBudgetInput.value = String(getMonthlyBudget(getMonthKey(selectedDate)));
+        monthlyBudgetInput.focus();
+      }
+    });
+
+    cancelMonthlyBtn.addEventListener('click', () => {
+      monthlyBudgetForm.classList.add('hidden');
+      monthlyBudgetError.classList.add('hidden');
+    });
+
+    monthlyBudgetForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const val = parseFloat(monthlyBudgetInput.value);
+      if (isNaN(val) || val <= 0) {
+        monthlyBudgetError.textContent = 'Ingresa un límite mensual mayor a 0.';
+        monthlyBudgetError.classList.remove('hidden');
+        return;
+      }
+      monthlyBudgetError.classList.add('hidden');
+      saveMonthlyBudget(getMonthKey(selectedDate), val);
+      monthlyBudgetForm.classList.add('hidden');
+      renderMonthlySummary();
+      showToast('Presupuesto mensual actualizado');
+    });
+
+    // Metas de ahorro
+    toggleGoalFormBtn.addEventListener('click', () => {
+      goalForm.classList.toggle('hidden');
+      goalError.textContent = '';
+      if (!goalForm.classList.contains('hidden')) {
+        goalNameInput.focus();
+      }
+    });
+
+    cancelGoalBtn.addEventListener('click', () => {
+      goalForm.classList.add('hidden');
+      goalNameInput.value = '';
+      goalTargetInput.value = '';
+      goalInitialInput.value = '';
+      goalError.textContent = '';
+    });
+
+    goalForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = goalNameInput.value.trim();
+      const target = parseFloat(goalTargetInput.value);
+      const initial = goalInitialInput.value === '' ? 0 : parseFloat(goalInitialInput.value);
+
+      if (!name) {
+        goalError.textContent = 'Escribe un nombre para la meta.';
+        goalNameInput.focus();
+        return;
+      }
+      if (isNaN(target) || target <= 0) {
+        goalError.textContent = 'Ingresa un monto objetivo mayor a 0.';
+        goalTargetInput.focus();
+        return;
+      }
+      if (isNaN(initial) || initial < 0) {
+        goalError.textContent = 'El ahorro inicial no puede ser negativo.';
+        goalInitialInput.focus();
+        return;
+      }
+
+      savingsGoals.unshift({
+        id: 'g_' + Date.now(),
+        name,
+        target,
+        saved: initial
+      });
+      saveGoals();
+      goalNameInput.value = '';
+      goalTargetInput.value = '';
+      goalInitialInput.value = '';
+      goalError.textContent = '';
+      goalForm.classList.add('hidden');
+      renderGoals();
+      showToast(`Meta "${name}" creada`);
+    });
+
+    goalsList.addEventListener('click', (event) => {
+      const addBtn = event.target.closest('[data-add-goal]');
+      if (addBtn) {
+        const goalId = addBtn.getAttribute('data-add-goal');
+        const input = goalsList.querySelector(`[data-goal-input="${goalId}"]`);
+        const amount = input ? parseFloat(input.value) : NaN;
+        if (isNaN(amount) || amount <= 0) {
+          showToast('Ingresa un monto válido para aportar');
+          if (input) input.focus();
+          return;
+        }
+        savingsGoals = savingsGoals.map((g) =>
+          g.id === goalId ? { ...g, saved: (g.saved || 0) + amount } : g
+        );
+        saveGoals();
+        renderGoals();
+        showToast(`+${formatMoney(amount)} aportados a tu meta`);
+        return;
+      }
+
+      const deleteBtn = event.target.closest('[data-delete-goal]');
+      if (deleteBtn) {
+        const goalId = deleteBtn.getAttribute('data-delete-goal');
+        savingsGoals = savingsGoals.filter((g) => g.id !== goalId);
+        saveGoals();
+        renderGoals();
+        showToast('Meta eliminada');
+      }
+    });
+
+    // Atajos rápidos
+    togglePresetFormBtn.addEventListener('click', () => {
+      presetForm.classList.toggle('hidden');
+      presetError.textContent = '';
+      if (!presetForm.classList.contains('hidden')) {
+        presetNameInput.focus();
+      }
+    });
+
+    cancelPresetBtn.addEventListener('click', () => {
+      presetForm.classList.add('hidden');
+      presetNameInput.value = '';
+      presetAmountInput.value = '';
+      presetError.textContent = '';
+    });
+
+    presetForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = presetNameInput.value.trim();
+      const amount = parseFloat(presetAmountInput.value);
+      const category = presetCategoryInput.value;
+
+      if (!name) {
+        presetError.textContent = 'Escribe un nombre para el atajo.';
+        presetNameInput.focus();
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        presetError.textContent = 'Ingresa un monto mayor a 0.';
+        presetAmountInput.focus();
+        return;
+      }
+
+      quickPresets.push({
+        id: 'p_' + Date.now(),
+        name,
+        amount,
+        category
+      });
+      savePresets();
+      presetNameInput.value = '';
+      presetAmountInput.value = '';
+      presetError.textContent = '';
+      presetForm.classList.add('hidden');
+      renderQuickPresets();
+      showToast(`Atajo "${name}" guardado`);
+    });
+
+    quickPresetsList.addEventListener('click', (event) => {
+      const useBtn = event.target.closest('[data-use-preset]');
+      if (useBtn) {
+        const presetId = useBtn.getAttribute('data-use-preset');
+        const preset = quickPresets.find((p) => p.id === presetId);
+        if (!preset) return;
+        addNewExpense(preset.name, preset.amount, preset.category);
+        showToast(`+${preset.name} (${formatMoney(preset.amount)}) agregado`);
+        return;
+      }
+
+      const removeBtn = event.target.closest('[data-remove-preset]');
+      if (removeBtn) {
+        const presetId = removeBtn.getAttribute('data-remove-preset');
+        quickPresets = quickPresets.filter((p) => p.id !== presetId);
+        savePresets();
+        renderQuickPresets();
+        showToast('Atajo eliminado');
+      }
+    });
+
+    // Presupuesto diario
+    budgetForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = parseFloat(budgetInput.value);
+      if (isNaN(value) || value <= 0) {
+        budgetError.textContent = 'Ingresa un presupuesto mayor a 0.';
+        budgetError.classList.remove('hidden');
+        return;
+      }
+      budgetError.classList.add('hidden');
+      dailyBudget = value;
+      defaultBudget = value;
+      saveState();
+      render();
+      showToast('Presupuesto diario actualizado');
+    });
+
+    // Gastos diarios
+    expenseForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = expenseNameInput.value.trim();
+      const amount = parseFloat(expenseAmountInput.value);
+      const category = expenseCategoryInput.value;
+
+      if (!name) {
+        expenseError.textContent = 'Escribe una descripción para el gasto.';
+        expenseNameInput.focus();
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        expenseError.textContent = 'Ingresa un monto mayor a 0.';
+        expenseAmountInput.focus();
+        return;
+      }
+
+      expenseError.textContent = '';
+
+      if (editingExpenseId !== null) {
+        expenses = expenses.map((item) =>
+          item.id === editingExpenseId ? { ...item, name, amount, category } : item
+        );
+        saveState();
+        cancelEditMode(false);
+        render();
+        showToast('Gasto actualizado');
+        return;
+      }
+
+      addNewExpense(name, amount, category);
+      expenseNameInput.value = '';
+      expenseAmountInput.value = '';
+      expenseNameInput.focus();
+    });
+
+    cancelEditBtn.addEventListener('click', () => {
+      cancelEditMode(true);
+    });
+
+    categoryFilters.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-filter-cat]');
+      if (!btn) return;
+      activeCategory = btn.getAttribute('data-filter-cat');
+      render();
+    });
+
+    expenseList.addEventListener('click', (event) => {
+      const editBtn = event.target.closest('[data-edit-id]');
+      if (editBtn) {
+        startEditMode(Number(editBtn.getAttribute('data-edit-id')));
+        return;
+      }
+
+      const deleteBtn = event.target.closest('[data-delete-id]');
+      if (!deleteBtn) return;
+      const id = Number(deleteBtn.getAttribute('data-delete-id'));
+      if (editingExpenseId === id) {
+        cancelEditMode(false);
+      }
+      expenses = expenses.filter((item) => item.id !== id);
+      saveState();
+      render();
+    });
+
+    exportCsvBtn.addEventListener('click', exportExpensesToCsv);
+
+    clearAllBtn.addEventListener('click', () => {
+      expenses = [];
+      activeCategory = 'todas';
+      cancelEditMode(false);
+      saveState();
+      render();
+      showToast('Lista de gastos limpiada');
+    });
+
+    // Inicializar al cargar
+    loadTheme();
+    loadCurrency();
+    loadDefaultBudget();
+    loadPresets();
+    loadGoals();
+    loadDateState(TODAY_ISO);
+  </script>
+</body>
+</html>
